@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Focus Hub</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #f3f3f3; color: #1a1a1a; min-height: 100vh; overflow-x: auto; }
+.container { max-width: 600px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 1fr; gap: 20px; overflow: visible; }
+.card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 24px; position: relative; overflow: visible; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.card-header.no-margin { margin-bottom: 0; }
+.card-title { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+.header-actions { display: flex; gap: 4px; align-items: center; }
+button { font-family: inherit; cursor: pointer; border: none; border-radius: 4px; padding: 8px 16px; font-size: 14px; transition: all 0.15s; }
+.btn-primary { background: #0078d4; color: white; }
+.btn-primary:hover { background: #106ebe; }
+.btn-secondary { background: #e1e1e1; color: #1a1a1a; }
+.btn-secondary:hover { background: #d1d1d1; }
+.btn-icon { background: transparent; padding: 8px; border-radius: 4px; }
+.btn-icon:hover { background: #e1e1e1; }
+.btn-icon.active { background: #0078d4; color: white; }
+.btn-small { padding: 4px 10px; font-size: 13px; }
+.btn-toggle { font-size: 11px; padding: 4px 8px; }
+.btn-toggle.active { background: #0078d4; color: white; }
+input, select, textarea { font-family: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid #d1d1d1; border-radius: 4px; outline: none; background: white; }
+input:focus, select:focus, textarea:focus { border-color: #0078d4; }
+select#eventTime { min-width: 110px; }
+
+.timer-compact { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.timer-compact-left { display: flex; align-items: center; gap: 16px; }
+.timer-compact-time { font-size: 28px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.timer-compact-phase { font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; transition: color 0.3s; }
+.timer-compact-phase.work { color: #0078d4; }
+.timer-compact-phase.short-break { color: #107c10; }
+.timer-compact-phase.long-break { color: #00b7c3; }
+.timer-compact-controls { display: flex; gap: 8px; align-items: center; }
+.timer-expanded { display: none; margin-top: 20px; }
+.timer-expanded.active { display: block; }
+.timer-display { text-align: center; padding: 30px 0; }
+.timer-time { font-size: 72px; font-weight: 300; color: #1a1a1a; font-variant-numeric: tabular-nums; }
+.timer-phase { font-size: 16px; color: #666; margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; }
+.timer-controls { display: flex; justify-content: center; gap: 12px; margin-top: 20px; }
+.timer-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid #e1e1e1; }
+.stat-item { text-align: center; }
+.stat-value { font-size: 24px; font-weight: 600; color: #0078d4; }
+.stat-label { font-size: 12px; color: #666; margin-top: 4px; }
+.stat-reset { font-size: 11px; color: #0078d4; cursor: pointer; margin-top: 8px; text-align: center; }
+.stat-reset:hover { text-decoration: underline; }
+.cycle-dots { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.cycle-dot { width: 12px; height: 12px; border-radius: 50%; background: #e1e1e1; }
+.cycle-dot.filled { background: #0078d4; }
+.timer-progress { width: 100%; height: 4px; background: #e1e1e1; border-radius: 2px; margin-top: 12px; overflow: hidden; }
+.timer-progress-fill { height: 100%; width: 0%; border-radius: 2px; transition: width 1s linear; }
+.timer-progress-fill.work { background: #0078d4; }
+.timer-progress-fill.shortBreak { background: #107c10; }
+.timer-progress-fill.longBreak { background: #00b7c3; }
+
+.points-display { position: absolute; top: 24px; right: 24px; display: flex; align-items: center; gap: 6px; font-weight: 600; color: #0078d4; font-size: 16px; }
+.points-display .points-icon { font-size: 18px; }
+.points-display.pulse { animation: pointsPulse 0.4s ease-out; }
+@keyframes pointsPulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); color: #ffb900; } 100% { transform: scale(1); } }
+.floating-points { position: fixed; pointer-events: none; font-weight: 700; font-size: 20px; color: #107c10; z-index: 1000; animation: floatUp 1s ease-out forwards; }
+@keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-60px) scale(1.3); } }
+
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; }
+.modal-overlay.active { display: flex; }
+.modal { background: white; border-radius: 8px; padding: 24px; width: 90%; max-width: 400px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+.modal-title { font-size: 20px; font-weight: 600; margin-bottom: 20px; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.setting-row label { color: #444; }
+.setting-row input { width: 80px; text-align: center; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.confirm-dialog { text-align: center; }
+.confirm-dialog p { margin-bottom: 20px; color: #444; }
+
+.tasks-wrapper { position: relative; }
+.task-queue { position: absolute; top: 0; left: 100%; width: 280px; margin-left: 16px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 16px; display: none; z-index: 10; }
+.task-queue.active { display: block; }
+.task-queue-header { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #444; }
+.task-queue textarea { width: 100%; height: 250px; resize: vertical; font-size: 13px; line-height: 1.5; }
+.task-queue-actions { margin-top: 10px; display: flex; gap: 8px; }
+.task-queue-hint { font-size: 11px; color: #888; margin-top: 8px; }
+@media (max-width: 900px) { .task-queue { position: fixed; top: auto; bottom: 20px; left: 50%; transform: translateX(-50%); margin-left: 0; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); } }
+
+.todo-input { display: flex; gap: 8px; margin-bottom: 16px; }
+.todo-input input { flex: 1; }
+.todo-input select { width: 70px; }
+.todo-list { list-style: none; }
+.todo-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; margin-bottom: 6px; background: #fafafa; transition: all 0.2s; user-select: none; }
+.todo-item:hover { background: #f0f0f0; }
+.todo-item.zero-effort { background: #fff8e6; border-left: 3px solid #ffb900; }
+.todo-item.completed { opacity: 0.5; }
+.todo-item.completed .todo-text { text-decoration: line-through; }
+.todo-item.selected { outline: 2px solid #0078d4; background: #e6f2fb; }
+.todo-item.dragging { opacity: 0.4; }
+.todo-item.drag-over-above { box-shadow: inset 0 3px 0 #0078d4; }
+.todo-item.drag-over-below { box-shadow: inset 0 -3px 0 #0078d4; }
+.todo-item.in-progress { background: #e6f2fb; border-left: 3px solid #0078d4; }
+.todo-item.in-progress.zero-effort { background: linear-gradient(90deg, #fff8e6 50%, #e6f2fb 50%); }
+
+.status-checkbox { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; transition: all 0.15s; }
+.status-checkbox.not-started { background: white; }
+.status-checkbox.in-progress { background: #0078d4; border-color: #0078d4; color: white; }
+.status-checkbox.in-progress::after { content: "\25B6"; font-size: 8px; }
+.status-checkbox.completed { background: #107c10; border-color: #107c10; color: white; }
+.status-checkbox.completed::after { content: "\2713"; font-weight: bold; }
+.status-checkbox.blocked { opacity: 0.4; cursor: not-allowed; }
+
+.todo-text-wrapper { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.todo-text { flex: 1; padding: 2px 4px; border-radius: 3px; cursor: text; word-break: break-word; }
+.todo-text:hover { background: rgba(0,0,0,0.05); }
+.todo-edit-icon { opacity: 0; color: #999; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.todo-item:hover .todo-edit-icon { opacity: 1; }
+.todo-text-input { flex: 1; font-size: 14px; padding: 2px 4px; border: 1px solid #0078d4; border-radius: 3px; min-width: 0; }
+.todo-priority { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 12px; background: #e1e1e1; cursor: pointer; position: relative; }
+.todo-priority:hover { filter: brightness(0.95); }
+.todo-priority.p1 { background: #fde7e9; color: #c42b1c; }
+.todo-priority.p2 { background: #fff4ce; color: #9d5d00; }
+.todo-priority.p3 { background: #dff6dd; color: #0e7a0d; }
+.todo-priority.p4 { background: #e1e1e1; color: #444; }
+.todo-priority.p5 { background: #e1e1e1; color: #666; }
+.priority-dropdown { position: absolute; top: 100%; right: 0; background: white; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 50; overflow: hidden; margin-top: 4px; }
+.priority-option { padding: 8px 16px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.priority-option:hover { background: #f0f0f0; }
+.priority-option.p1 { color: #c42b1c; }
+.priority-option.p2 { color: #9d5d00; }
+.priority-option.p3 { color: #0e7a0d; }
+.ez-btn { font-size: 11px; padding: 2px 6px; background: transparent; border: 1px solid #d1d1d1; color: #666; }
+.ez-btn.active { background: #ffb900; border-color: #ffb900; color: #1a1a1a; }
+.today-btn { font-size: 11px; padding: 2px 6px; background: transparent; border: 1px solid #d1d1d1; color: #666; }
+.today-btn.active { background: #0078d4; border-color: #0078d4; color: white; }
+.view-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #e1e1e1; padding-bottom: 12px; }
+.view-tab { padding: 6px 16px; font-size: 13px; font-weight: 500; background: transparent; color: #666; border-radius: 4px 4px 0 0; border: none; cursor: pointer; }
+.view-tab:hover { color: #333; background: #f0f0f0; }
+.view-tab.active { color: #0078d4; background: #e6f2fb; }
+.view-tab .tab-count { font-size: 11px; background: #e1e1e1; color: #666; padding: 1px 6px; border-radius: 10px; margin-left: 6px; }
+.view-tab.active .tab-count { background: #0078d4; color: white; }
+.delete-btn { background: transparent; color: #999; padding: 4px 8px; font-size: 16px; }
+.delete-btn:hover { color: #c42b1c; }
+.drag-handle { color: #999; cursor: grab; padding: 0 4px; }
+.drag-handle:active { cursor: grabbing; }
+.keyboard-hint { font-size: 11px; color: #888; margin-top: 12px; text-align: center; }
+
+.subtask-toggle { font-size: 12px; cursor: pointer; color: #666; padding: 2px 4px; }
+.subtask-toggle:hover { color: #333; }
+.subtask-container { margin-left: 32px; margin-top: 4px; border-left: 2px solid #e1e1e1; padding-left: 12px; }
+.subtask-container.collapsed { display: none; }
+.subtask-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; margin-bottom: 4px; background: #f5f5f5; font-size: 13px; }
+.subtask-item:hover { background: #eee; }
+.subtask-item.completed { opacity: 0.5; }
+.subtask-item.completed .subtask-text { text-decoration: line-through; }
+.subtask-item.in-progress { background: #e6f2fb; }
+.subtask-item.zero-effort { background: #fff8e6; }
+.subtask-text { flex: 1; cursor: text; padding: 2px; border-radius: 2px; }
+.subtask-text:hover { background: rgba(0,0,0,0.05); }
+.subtask-add { display: flex; gap: 6px; margin-top: 6px; }
+.subtask-add input { flex: 1; font-size: 12px; padding: 4px 8px; }
+.subtask-add button { font-size: 11px; padding: 4px 8px; }
+.subtask-progress { font-size: 10px; color: #666; margin-left: 4px; }
+.add-subtask-btn { font-size: 11px; padding: 2px 6px; background: transparent; border: 1px dashed #ccc; color: #888; }
+.add-subtask-btn:hover { border-color: #999; color: #666; }
+
+.menu-wrapper { position: relative; }
+.menu-dropdown { display: none; position: absolute; top: 100%; right: 0; background: white; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 60; overflow: hidden; margin-top: 4px; min-width: 150px; }
+.menu-dropdown.active { display: block; }
+.menu-item { padding: 10px 16px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.menu-item:hover { background: #f0f0f0; }
+.menu-item input[type="file"] { display: none; }
+.menu-item.danger { color: #c42b1c; }
+
+.event-input { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; margin-bottom: 16px; }
+@media (max-width: 500px) { .event-input { grid-template-columns: 1fr 1fr; } .event-input input[type="date"] { grid-column: 1 / -1; } }
+.event-list { list-style: none; }
+.event-item { padding: 12px; border-radius: 6px; margin-bottom: 8px; background: #fafafa; }
+.event-item.warning { background: #fde7e9; animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+.event-item.past { opacity: 0.5; }
+.event-header { display: flex; justify-content: space-between; align-items: start; }
+.event-name { font-weight: 500; }
+.event-time { font-size: 13px; color: #666; margin-top: 4px; }
+.event-countdown { font-size: 20px; font-weight: 600; color: #0078d4; margin-top: 8px; }
+.event-item.warning .event-countdown { color: #c42b1c; }
+
+.alert-modal { background: white; border-radius: 12px; padding: 32px; text-align: center; box-shadow: 0 16px 48px rgba(0,0,0,0.3); min-width: 300px; }
+.alert-title { font-size: 16px; color: #666; }
+.alert-event { font-size: 24px; font-weight: 600; margin: 12px 0; }
+.alert-countdown { font-size: 48px; font-weight: 300; color: #c42b1c; }
+.alert-dismiss { margin-top: 20px; }
+.empty-state { text-align: center; color: #888; padding: 24px 16px; font-size: 14px; }
+@keyframes todoHighlight { 0% { background: #e6f2fb; } 100% { background: transparent; } }
+.todo-item.just-added { animation: todoHighlight 0.6s ease-out; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <div class="points-display" id="pointsDisplay"><span class="points-icon">&#9733;</span><span id="pointsValue">0</span><span>pts</span></div>
+    <div class="card-header no-margin">
+      <div class="timer-compact">
+        <div class="timer-compact-left">
+          <div class="timer-compact-time" id="compactTime">25:00</div>
+          <div class="timer-compact-phase" id="compactPhase">Work Session</div>
+        </div>
+        <div class="timer-compact-controls">
+          <button class="btn-primary btn-small" id="compactStartBtn" onclick="toggleTimer()">Start</button>
+          <button class="btn-icon" onclick="toggleTimerExpand()" id="expandBtn" title="Expand timer">&#9660;</button>
+          <button class="btn-icon" onclick="openSettings()" title="Settings">&#9881;</button>
+        </div>
+      </div>
+      <div class="timer-progress"><div class="timer-progress-fill" id="compactProgress"></div></div>
+    </div>
+    <div class="timer-expanded" id="timerExpanded">
+      <div class="timer-display">
+        <div class="timer-time" id="timerDisplay">25:00</div>
+        <div class="timer-phase" id="timerPhase">Work Session</div>
+        <div class="cycle-dots" id="cycleDots"></div>
+        <div class="timer-progress"><div class="timer-progress-fill" id="expandedProgress"></div></div>
+      </div>
+      <div class="timer-controls">
+        <button class="btn-primary" id="startBtn" onclick="toggleTimer()">Start</button>
+        <button class="btn-secondary" onclick="resetTimer()">Reset</button>
+        <button class="btn-secondary" onclick="skipSession()">Skip</button>
+      </div>
+      <div class="timer-stats">
+        <div class="stat-item"><div class="stat-value" id="statPomodoros">0</div><div class="stat-label">Pomodoros</div></div>
+        <div class="stat-item"><div class="stat-value" id="statFocusTime">0m</div><div class="stat-label">Focus Time</div></div>
+        <div class="stat-item"><div class="stat-value" id="statStreak">0</div><div class="stat-label">Streak</div></div>
+      </div>
+      <div class="stat-reset" onclick="confirmResetStats()">Reset today's stats</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Tasks</span>
+      <div class="header-actions">
+        <button class="btn-icon" id="queueToggle" onclick="toggleQueue()" title="Task Queue">&#128203;</button>
+        <button class="btn-toggle" id="sortToggle" onclick="toggleSortMode()">Priority</button>
+        <div class="menu-wrapper">
+          <button class="btn-icon" onclick="toggleTaskMenu()" title="Task options">&#9776;</button>
+          <div class="menu-dropdown" id="taskMenu">
+            <label class="menu-item"><span>&#128229;</span> Import tasks<input type="file" accept=".txt,.csv" onchange="handleImportFile(event)"></label>
+            <div class="menu-item" onclick="exportTasks()"><span>&#128228;</span> Export tasks</div>
+            <div class="menu-item" onclick="confirmArchiveCompleted()"><span>&#128451;</span> Archive completed</div>
+            <div class="menu-item danger" onclick="confirmRemoveAllTasks()"><span>&#128465;</span> Remove all tasks</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tasks-wrapper">
+      <div class="view-tabs">
+        <button class="view-tab active" id="tabAll" onclick="setView('all')">All<span class="tab-count" id="countAll">0</span></button>
+        <button class="view-tab" id="tabToday" onclick="setView('today')">Today<span class="tab-count" id="countToday">0</span></button>
+      </div>
+      <div class="todo-input">
+        <input type="text" id="todoInput" placeholder="Add a task..." onkeypress="if(event.key==='Enter')addTodo()">
+        <select id="todoPriority">
+          <option value="1">P1</option>
+          <option value="2">P2</option>
+          <option value="3" selected>P3</option>
+          <option value="4">P4</option>
+          <option value="5">P5</option>
+        </select>
+        <button class="btn-primary" onclick="addTodo()">Add</button>
+      </div>
+      <ul class="todo-list" id="todoList"></ul>
+      <div class="keyboard-hint">Click status to cycle - Click text to edit - Drag to reorder</div>
+      <div class="task-queue" id="taskQueue">
+        <div class="task-queue-header">Task Queue</div>
+        <textarea id="queueText" placeholder="Paste or type tasks here..."></textarea>
+        <div class="task-queue-actions">
+          <button class="btn-primary btn-small" onclick="createTaskFromSelection()">Create Task</button>
+          <button class="btn-secondary btn-small" onclick="clearQueue()">Clear</button>
+        </div>
+        <div class="task-queue-hint">Select text and click "Create Task"</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Upcoming Events</span></div>
+    <div class="event-input">
+      <input type="text" id="eventName" placeholder="Event name...">
+      <input type="date" id="eventDate" placeholder="yyyy-mm-dd">
+      <select id="eventTime"></select>
+      <button class="btn-primary" onclick="addEvent()">Add</button>
+    </div>
+    <ul class="event-list" id="eventList"></ul>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-title">Timer Settings</div>
+    <div class="setting-row"><label>Work Duration (min)</label><input type="number" id="settingWork" min="1" max="60"></div>
+    <div class="setting-row"><label>Short Break (min)</label><input type="number" id="settingShort" min="1" max="30"></div>
+    <div class="setting-row"><label>Long Break (min)</label><input type="number" id="settingLong" min="1" max="60"></div>
+    <div class="setting-row"><label>Cycles before Long Break</label><input type="number" id="settingCycles" min="1" max="10"></div>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeSettings()">Cancel</button><button class="btn-primary" onclick="saveSettings()">Save</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal confirm-dialog">
+    <p id="confirmMessage">Are you sure?</p>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeConfirm()">Cancel</button><button class="btn-primary" onclick="confirmAction()">Confirm</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="importModal">
+  <div class="modal confirm-dialog">
+    <p>How would you like to import these tasks?</p>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeImportModal()">Cancel</button>
+      <button class="btn-secondary" onclick="doImport('append')">Append to list</button>
+      <button class="btn-primary" onclick="doImport('replace')">Replace all</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="alertModal" style="z-index:200;">
+  <div class="alert-modal">
+    <div class="alert-title">Upcoming Meeting</div>
+    <div class="alert-event" id="alertEvent"></div>
+    <div class="alert-countdown" id="alertCountdown"></div>
+    <button class="btn-primary alert-dismiss" onclick="dismissAlert()">Dismiss</button>
+  </div>
+</div>
+
+<script>
+var audioCtx = null;
+function getAudioCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
+function playChime() { var ctx = getAudioCtx(); var o = ctx.createOscillator(); var g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 800; o.type = 'sine'; g.gain.setValueAtTime(0.3, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5); o.start(ctx.currentTime); o.stop(ctx.currentTime + 0.5); }
+function playClickSound() { var ctx = getAudioCtx(); var o = ctx.createOscillator(); var g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 1200; o.type = 'sine'; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08); o.start(ctx.currentTime); o.stop(ctx.currentTime + 0.08); }
+function playCompleteSound() { var ctx = getAudioCtx(); var now = ctx.currentTime; var o1 = ctx.createOscillator(); var g1 = ctx.createGain(); o1.connect(g1); g1.connect(ctx.destination); o1.frequency.value = 150; o1.type = 'sine'; g1.gain.setValueAtTime(0.4, now); g1.gain.exponentialRampToValueAtTime(0.01, now + 0.15); o1.start(now); o1.stop(now + 0.15); var o2 = ctx.createOscillator(); var g2 = ctx.createGain(); o2.connect(g2); g2.connect(ctx.destination); o2.frequency.value = 600; o2.type = 'triangle'; g2.gain.setValueAtTime(0.2, now); g2.gain.exponentialRampToValueAtTime(0.01, now + 0.1); o2.start(now + 0.02); o2.stop(now + 0.12); }
+function playPointsSound() { var ctx = getAudioCtx(); var now = ctx.currentTime; [523, 659, 784].forEach(function(freq, i) { var o = ctx.createOscillator(); var g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = freq; o.type = 'sine'; g.gain.setValueAtTime(0.12, now + i * 0.08); g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.15); o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.15); }); }
+
+var settings = JSON.parse(localStorage.getItem('pomodoroSettings')) || { work: 25, shortBreak: 5, longBreak: 15, cycles: 4 };
+var timerState = { phase: 'work', timeLeft: settings.work * 60, running: false, cycle: 0 };
+var stats = JSON.parse(localStorage.getItem('pomodoroStats')) || { date: new Date().toDateString(), pomodoros: 0, focusTime: 0, streak: 0, points: 0 };
+var todos = JSON.parse(localStorage.getItem('pomodoroTodos')) || [];
+var events = JSON.parse(localStorage.getItem('pomodoroEvents')) || [];
+var queueText = localStorage.getItem('taskQueueText') || '';
+var timerInterval = null;
+var alertedEvents = new Set();
+var currentAlert = null;
+var selectedTodoId = null;
+var openPriorityDropdown = null;
+var draggedTodoId = null;
+var timerExpanded = false;
+var editingTodoId = null;
+var editingSubtaskId = null;
+var addingSubtaskToId = null;
+var sortMode = localStorage.getItem('sortMode') || 'manual';
+var currentView = 'all';
+var pendingConfirmAction = null;
+var queueOpen = false;
+var pendingImportFile = null;
+var lastAddedTodoId = null;
+var priorityMultiplier = { 1: 20, 2: 10, 3: 5, 4: 2, 5: 1 };
+
+todos = todos.map(function(t) { return Object.assign({}, t, { inProgress: t.inProgress || false, subtasks: t.subtasks || [], expanded: t.expanded !== undefined ? t.expanded : true, archived: t.archived || false, archivedDate: t.archivedDate || null, today: t.today || false }); });
+saveTodos();
+if (stats.points === undefined) { stats.points = 0; saveStats(); }
+
+function checkStatsDate() { var today = new Date().toDateString(); if (stats.date !== today) { stats = { date: today, pomodoros: 0, focusTime: 0, streak: 0, points: 0 }; saveStats(); } }
+function awardPoints(basePoints, priority, element) { var multiplier = priorityMultiplier[priority] || 5; var points = basePoints * multiplier; stats.points += points; saveStats(); updatePointsDisplay(); showFloatingPoints(points, element); playPointsSound(); }
+function showFloatingPoints(points, element) { var el = document.createElement('div'); el.className = 'floating-points'; el.textContent = '+' + points; var x = window.innerWidth / 2; var y = window.innerHeight / 2; if (element) { var rect = element.getBoundingClientRect(); x = rect.left + rect.width / 2; y = rect.top; } el.style.left = x + 'px'; el.style.top = y + 'px'; document.body.appendChild(el); var display = document.getElementById('pointsDisplay'); display.classList.remove('pulse'); void display.offsetWidth; display.classList.add('pulse'); setTimeout(function() { el.remove(); }, 1000); }
+function updatePointsDisplay() { document.getElementById('pointsValue').textContent = stats.points; }
+function formatTime(secs) { var m = Math.floor(secs / 60); var s = secs % 60; return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+function updateTimerDisplay() { var timeStr = formatTime(timerState.timeLeft); var phases = { work: 'Work Session', shortBreak: 'Short Break', longBreak: 'Long Break' }; var phaseStr = phases[timerState.phase]; var btnText = timerState.running ? 'Pause' : 'Start'; document.getElementById('compactTime').textContent = timeStr; document.getElementById('compactPhase').textContent = phaseStr; document.getElementById('compactStartBtn').textContent = btnText; document.getElementById('timerDisplay').textContent = timeStr; document.getElementById('timerPhase').textContent = phaseStr; document.getElementById('startBtn').textContent = btnText; var dotsHtml = ''; for (var i = 0; i < settings.cycles; i++) { dotsHtml += '<div class="cycle-dot' + (i < timerState.cycle ? ' filled' : '') + '"></div>'; } document.getElementById('cycleDots').innerHTML = dotsHtml; var phaseSettingMap = { work: 'work', shortBreak: 'shortBreak', longBreak: 'longBreak' }; var totalDuration = settings[phaseSettingMap[timerState.phase]] * 60; var pct = ((totalDuration - timerState.timeLeft) / totalDuration) * 100; var phaseClassMap = { work: 'work', shortBreak: 'shortBreak', longBreak: 'longBreak' }; ['compactProgress', 'expandedProgress'].forEach(function(id) { var el = document.getElementById(id); el.style.width = pct + '%'; el.className = 'timer-progress-fill ' + phaseClassMap[timerState.phase]; }); var compactPhaseEl = document.getElementById('compactPhase'); compactPhaseEl.className = 'timer-compact-phase ' + ({ work: 'work', shortBreak: 'short-break', longBreak: 'long-break' })[timerState.phase]; }
+function toggleTimerExpand() { timerExpanded = !timerExpanded; document.getElementById('timerExpanded').classList.toggle('active', timerExpanded); document.getElementById('expandBtn').innerHTML = timerExpanded ? '&#9650;' : '&#9660;'; }
+function toggleTimer() { timerState.running = !timerState.running; if (timerState.running) { timerInterval = setInterval(tick, 1000); if (!timerExpanded) toggleTimerExpand(); } else { clearInterval(timerInterval); } updateTimerDisplay(); }
+function tick() { timerState.timeLeft--; if (timerState.phase === 'work') { stats.focusTime++; saveStats(); } if (timerState.timeLeft <= 0) { clearInterval(timerInterval); timerState.running = false; playChime(); if (timerState.phase === 'work') { stats.pomodoros++; stats.streak++; timerState.cycle++; saveStats(); if (timerState.cycle >= settings.cycles) { timerState.phase = 'longBreak'; timerState.timeLeft = settings.longBreak * 60; timerState.cycle = 0; } else { timerState.phase = 'shortBreak'; timerState.timeLeft = settings.shortBreak * 60; } } else { timerState.phase = 'work'; timerState.timeLeft = settings.work * 60; } } updateTimerDisplay(); updateStats(); }
+function resetTimer() { clearInterval(timerInterval); timerState.running = false; timerState.timeLeft = settings.work * 60; timerState.phase = 'work'; updateTimerDisplay(); }
+function skipSession() { clearInterval(timerInterval); timerState.running = false; if (timerState.phase === 'work') { timerState.cycle++; if (timerState.cycle >= settings.cycles) { timerState.phase = 'longBreak'; timerState.timeLeft = settings.longBreak * 60; timerState.cycle = 0; } else { timerState.phase = 'shortBreak'; timerState.timeLeft = settings.shortBreak * 60; } } else { timerState.phase = 'work'; timerState.timeLeft = settings.work * 60; } updateTimerDisplay(); }
+function updateStats() { document.getElementById('statPomodoros').textContent = stats.pomodoros; document.getElementById('statFocusTime').textContent = Math.floor(stats.focusTime / 60) + 'm'; document.getElementById('statStreak').textContent = stats.streak; updatePointsDisplay(); }
+function saveStats() { localStorage.setItem('pomodoroStats', JSON.stringify(stats)); }
+function confirmResetStats() { document.getElementById('confirmMessage').textContent = "Reset today's stats? This will clear pomodoros, focus time, streak, and points."; pendingConfirmAction = function() { stats = { date: new Date().toDateString(), pomodoros: 0, focusTime: 0, streak: 0, points: 0 }; saveStats(); updateStats(); }; document.getElementById('confirmModal').classList.add('active'); }
+function closeConfirm() { document.getElementById('confirmModal').classList.remove('active'); pendingConfirmAction = null; }
+function confirmAction() { if (pendingConfirmAction) pendingConfirmAction(); closeConfirm(); }
+function openSettings() { document.getElementById('settingWork').value = settings.work; document.getElementById('settingShort').value = settings.shortBreak; document.getElementById('settingLong').value = settings.longBreak; document.getElementById('settingCycles').value = settings.cycles; document.getElementById('settingsModal').classList.add('active'); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+function saveSettings() { settings.work = parseInt(document.getElementById('settingWork').value) || 25; settings.shortBreak = parseInt(document.getElementById('settingShort').value) || 5; settings.longBreak = parseInt(document.getElementById('settingLong').value) || 15; settings.cycles = parseInt(document.getElementById('settingCycles').value) || 4; localStorage.setItem('pomodoroSettings', JSON.stringify(settings)); closeSettings(); if (!timerState.running && timerState.phase === 'work') { timerState.timeLeft = settings.work * 60; updateTimerDisplay(); } }
+function toggleQueue() { queueOpen = !queueOpen; document.getElementById('taskQueue').classList.toggle('active', queueOpen); document.getElementById('queueToggle').classList.toggle('active', queueOpen); if (queueOpen) { document.getElementById('queueText').value = queueText; } }
+function saveQueueText() { queueText = document.getElementById('queueText').value; localStorage.setItem('taskQueueText', queueText); }
+function clearQueue() { document.getElementById('queueText').value = ''; saveQueueText(); }
+function parseTaskLine(line) { var text = line.trim(); if (!text) return null; var completed = false, inProgress = false, priority = 3, zeroEffort = false, archived = false, archivedDate = null, today = false; if (text.indexOf('x ') === 0) { completed = true; text = text.slice(2).trim(); } var priMatch = text.match(/^\(([A-E])\)\s*/i); if (priMatch) { priority = priMatch[1].toUpperCase().charCodeAt(0) - 64; text = text.slice(priMatch[0].length).trim(); } var archivedMatch = text.match(/\s*archived:(\S+)\s*$/); if (archivedMatch) { archived = true; archivedDate = archivedMatch[1]; text = text.slice(0, -archivedMatch[0].length).trim(); } if (text.slice(-10) === ' today:true') { today = true; text = text.slice(0, -10).trim(); } else if (text.slice(-9) === 'today:true') { today = true; text = text.slice(0, -9).trim(); } if (text.slice(-8) === ' ez:true') { zeroEffort = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ez:true') { zeroEffort = true; text = text.slice(0, -7).trim(); } if (text.slice(-8) === ' ip:true') { inProgress = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ip:true') { inProgress = true; text = text.slice(0, -7).trim(); } if (text.slice(-8) === ' ez:true') { zeroEffort = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ez:true') { zeroEffort = true; text = text.slice(0, -7).trim(); } if (!text) return null; return { text: text, priority: priority, completed: completed, inProgress: inProgress, zeroEffort: zeroEffort, archived: archived, archivedDate: archivedDate, today: today }; }
+function createTaskFromSelection() { var textarea = document.getElementById('queueText'); var start = textarea.selectionStart; var end = textarea.selectionEnd; var selectedText = textarea.value.substring(start, end).trim(); if (!selectedText) { var lines = textarea.value.split('\n'); var charCount = 0; for (var i = 0; i < lines.length; i++) { if (start <= charCount + lines[i].length) { selectedText = lines[i].trim(); break; } charCount += lines[i].length + 1; } } if (!selectedText) { alert('Please select text or place cursor on a line to create a task.'); return; } var taskLines = selectedText.split('\n'); var tasksCreated = 0; var maxOrder = todos.length > 0 ? Math.max.apply(null, todos.map(function(t) { return t.order || 0; })) : 0; var orderCounter = maxOrder; taskLines.forEach(function(line) { var parsed = parseTaskLine(line); if (parsed) { orderCounter++; todos.push({ id: Date.now() + Math.random(), text: parsed.text, priority: parsed.priority, zeroEffort: parsed.zeroEffort, completed: parsed.completed, inProgress: parsed.inProgress, archived: parsed.archived || false, archivedDate: parsed.archivedDate || null, today: parsed.today || (currentView === 'today'), order: orderCounter, subtasks: [], expanded: true }); tasksCreated++; } }); if (tasksCreated > 0) { saveTodos(); renderTodos(); document.getElementById('confirmMessage').textContent = 'Created ' + tasksCreated + ' task(s). Delete the selected text from queue?'; pendingConfirmAction = function() { var currentText = textarea.value; textarea.value = currentText.substring(0, start) + currentText.substring(end); saveQueueText(); }; document.getElementById('confirmModal').classList.add('active'); } else { alert('Could not parse any tasks from the selected text.'); } }
+function toggleSortMode() { sortMode = sortMode === 'manual' ? 'priority' : 'manual'; localStorage.setItem('sortMode', sortMode); document.getElementById('sortToggle').classList.toggle('active', sortMode === 'priority'); renderTodos(); }
+function setView(view) { currentView = view; document.getElementById('tabAll').classList.toggle('active', view === 'all'); document.getElementById('tabToday').classList.toggle('active', view === 'today'); renderTodos(); }
+function toggleToday(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo) { todo.today = !todo.today; saveTodos(); renderTodos(); } }
+function updateTabCounts() { var activeTodos = todos.filter(function(t) { return !t.archived; }); var allCount = activeTodos.filter(function(t) { return !t.completed; }).length; var todayCount = activeTodos.filter(function(t) { return t.today && !t.completed; }).length; document.getElementById('countAll').textContent = allCount; document.getElementById('countToday').textContent = todayCount; }
+function addTodo() { var input = document.getElementById('todoInput'); var text = input.value.trim(); if (!text) return; var priority = parseInt(document.getElementById('todoPriority').value); var maxOrder = todos.length > 0 ? Math.max.apply(null, todos.map(function(t) { return t.order || 0; })) : 0; var newId = Date.now(); todos.push({ id: newId, text: text, priority: priority, zeroEffort: false, completed: false, inProgress: false, archived: false, archivedDate: null, today: currentView === 'today', order: maxOrder + 1, subtasks: [], expanded: true }); input.value = ''; lastAddedTodoId = newId; saveTodos(); renderTodos(); }
+function cycleStatus(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (!todo) return; var hasIncompleteSubtasks = todo.subtasks && todo.subtasks.some(function(st) { return !st.completed; }); if (!todo.inProgress && !todo.completed) { todo.inProgress = true; playClickSound(); awardPoints(1, todo.priority, e.target); } else if (todo.inProgress && !todo.completed) { if (hasIncompleteSubtasks) return; todo.inProgress = false; todo.completed = true; todo.zeroEffort = false; playCompleteSound(); awardPoints(5, todo.priority, e.target); } else if (todo.completed) { todo.completed = false; todo.inProgress = false; } saveTodos(); renderTodos(); }
+function cycleSubtaskStatus(todoId, subtaskId, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === todoId; }); if (!todo) return; var subtask = todo.subtasks.find(function(st) { return st.id === subtaskId; }); if (!subtask) return; if (!subtask.inProgress && !subtask.completed) { subtask.inProgress = true; playClickSound(); awardPoints(1, todo.priority, e.target); } else if (subtask.inProgress && !subtask.completed) { subtask.inProgress = false; subtask.completed = true; subtask.zeroEffort = false; playCompleteSound(); awardPoints(3, todo.priority, e.target); } else if (subtask.completed) { subtask.completed = false; subtask.inProgress = false; } saveTodos(); renderTodos(); }
+function toggleZeroEffort(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo && !todo.completed) { todo.zeroEffort = !todo.zeroEffort; saveTodos(); renderTodos(); } }
+function toggleSubtaskZeroEffort(todoId, subtaskId, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === todoId; }); if (!todo) return; var subtask = todo.subtasks.find(function(st) { return st.id === subtaskId; }); if (subtask && !subtask.completed) { subtask.zeroEffort = !subtask.zeroEffort; if (subtask.zeroEffort) todo.expanded = true; saveTodos(); renderTodos(); } }
+function deleteTodo(id, e) { e.stopPropagation(); todos = todos.filter(function(t) { return t.id !== id; }); if (selectedTodoId === id) selectedTodoId = null; saveTodos(); renderTodos(); }
+function deleteSubtask(todoId, subtaskId, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === todoId; }); if (todo) { todo.subtasks = todo.subtasks.filter(function(st) { return st.id !== subtaskId; }); saveTodos(); renderTodos(); } }
+function selectTodo(id, e) { if (e.target.closest('.priority-dropdown') || e.target.closest('.todo-text-wrapper') || e.target.closest('.subtask-container') || e.target.closest('.subtask-toggle') || e.target.closest('.add-subtask-btn')) return; selectedTodoId = selectedTodoId === id ? null : id; closePriorityDropdown(); renderTodos(); }
+function showPriorityDropdown(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo.completed) return; openPriorityDropdown = openPriorityDropdown === id ? null : id; renderTodos(); }
+function closePriorityDropdown() { openPriorityDropdown = null; }
+function setPriority(id, priority, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo) { todo.priority = priority; saveTodos(); } closePriorityDropdown(); renderTodos(); }
+function startEditText(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo.completed) return; editingTodoId = id; editingSubtaskId = null; renderTodos(); var input = document.getElementById('editInput-' + id); if (input) { input.focus(); input.select(); } }
+function finishEditText(id, newText) { var todo = todos.find(function(t) { return t.id === id; }); if (todo && newText.trim()) { todo.text = newText.trim(); saveTodos(); } editingTodoId = null; renderTodos(); }
+function startEditSubtask(todoId, subtaskId, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === todoId; }); var subtask = todo ? todo.subtasks.find(function(st) { return st.id === subtaskId; }) : null; if (subtask && subtask.completed) return; editingTodoId = null; editingSubtaskId = { todoId: todoId, subtaskId: subtaskId }; renderTodos(); var input = document.getElementById('editSubtask-' + subtaskId); if (input) { input.focus(); input.select(); } }
+function finishEditSubtask(todoId, subtaskId, newText) { var todo = todos.find(function(t) { return t.id === todoId; }); var subtask = todo ? todo.subtasks.find(function(st) { return st.id === subtaskId; }) : null; if (subtask && newText.trim()) { subtask.text = newText.trim(); saveTodos(); } editingSubtaskId = null; renderTodos(); }
+function handleEditKeydown(id, e) { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { editingTodoId = null; renderTodos(); } }
+function handleSubtaskEditKeydown(todoId, subtaskId, e) { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { editingSubtaskId = null; renderTodos(); } }
+function toggleExpanded(id, e) { e.stopPropagation(); var todo = todos.find(function(t) { return t.id === id; }); if (todo) { todo.expanded = !todo.expanded; saveTodos(); renderTodos(); } }
+function showAddSubtask(id, e) { e.stopPropagation(); addingSubtaskToId = addingSubtaskToId === id ? null : id; var todo = todos.find(function(t) { return t.id === id; }); if (todo) todo.expanded = true; saveTodos(); renderTodos(); setTimeout(function() { var input = document.getElementById('newSubtaskInput-' + id); if (input) input.focus(); }, 10); }
+function addSubtask(todoId, e) { if (e) e.stopPropagation(); var input = document.getElementById('newSubtaskInput-' + todoId); var text = input ? input.value.trim() : ''; if (!text) return; var todo = todos.find(function(t) { return t.id === todoId; }); if (!todo) return; var maxOrder = todo.subtasks.length > 0 ? Math.max.apply(null, todo.subtasks.map(function(st) { return st.order || 0; })) : 0; todo.subtasks.push({ id: Date.now(), text: text, completed: false, inProgress: false, zeroEffort: false, order: maxOrder + 1 }); input.value = ''; saveTodos(); renderTodos(); setTimeout(function() { var inp = document.getElementById('newSubtaskInput-' + todoId); if (inp) inp.focus(); }, 10); }
+function handleSubtaskInputKeydown(todoId, e) { if (e.key === 'Enter') { addSubtask(todoId); } if (e.key === 'Escape') { addingSubtaskToId = null; renderTodos(); } }
+function handleDragStart(id, e) { var todo = todos.find(function(t) { return t.id === id; }); if (todo.completed || sortMode === 'priority') { e.preventDefault(); return; } draggedTodoId = id; e.target.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
+function handleDragEnd(e) { draggedTodoId = null; document.querySelectorAll('.todo-item').forEach(function(el) { el.classList.remove('dragging', 'drag-over-above', 'drag-over-below'); }); }
+function handleDragOver(id, e) { e.preventDefault(); if (!draggedTodoId || draggedTodoId === id || sortMode === 'priority') return; var target = todos.find(function(t) { return t.id === id; }); if (target.completed) return; document.querySelectorAll('.todo-item').forEach(function(el) { el.classList.remove('drag-over-above', 'drag-over-below'); }); var rect = e.currentTarget.getBoundingClientRect(); var midY = rect.top + rect.height / 2; if (e.clientY < midY) e.currentTarget.classList.add('drag-over-above'); else e.currentTarget.classList.add('drag-over-below'); }
+function handleDrop(targetId, e) { e.preventDefault(); if (!draggedTodoId || draggedTodoId === targetId || sortMode === 'priority') return; var isAbove = e.currentTarget.classList.contains('drag-over-above'); document.querySelectorAll('.todo-item').forEach(function(el) { el.classList.remove('drag-over-above', 'drag-over-below'); }); var draggedTodo = todos.find(function(t) { return t.id === draggedTodoId; }); var targetTodo = todos.find(function(t) { return t.id === targetId; }); if (!draggedTodo || !targetTodo || targetTodo.completed) return; var incompleteTodos = todos.filter(function(t) { return !t.completed; }).sort(function(a, b) { return (a.order || 0) - (b.order || 0); }); var draggedIndex = incompleteTodos.findIndex(function(t) { return t.id === draggedTodoId; }); incompleteTodos.splice(draggedIndex, 1); var targetIndex = incompleteTodos.findIndex(function(t) { return t.id === targetId; }); if (!isAbove) targetIndex++; incompleteTodos.splice(targetIndex, 0, draggedTodo); incompleteTodos.forEach(function(t, i) { t.order = i + 1; }); saveTodos(); renderTodos(); }
+function saveTodos() { localStorage.setItem('pomodoroTodos', JSON.stringify(todos)); }
+function hasEZSubtask(todo) { return todo.subtasks && todo.subtasks.some(function(st) { return st.zeroEffort && !st.completed; }); }
+function getSortedTodos() { return todos.filter(function(t) { if (t.archived) return false; if (currentView === 'today' && !t.today) return false; return true; }).slice().sort(function(a, b) { if (a.completed !== b.completed) return a.completed ? 1 : -1; var aEZ = a.zeroEffort || hasEZSubtask(a); var bEZ = b.zeroEffort || hasEZSubtask(b); if (aEZ !== bEZ) return bEZ ? 1 : -1; if (sortMode === 'priority') return a.priority - b.priority; return (a.order || 0) - (b.order || 0); }); }
+function escapeHtml(text) { var div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+function escapeAttr(text) { return text.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function renderPriorityBadge(t) { var html = '<span class="todo-priority p' + t.priority + '" onclick="showPriorityDropdown(' + t.id + ', event)">P' + t.priority; if (openPriorityDropdown === t.id) { html += '<div class="priority-dropdown"><div class="priority-option p1" onclick="setPriority(' + t.id + ', 1, event)">P1 - Critical</div><div class="priority-option p2" onclick="setPriority(' + t.id + ', 2, event)">P2 - High</div><div class="priority-option p3" onclick="setPriority(' + t.id + ', 3, event)">P3 - Medium</div><div class="priority-option p4" onclick="setPriority(' + t.id + ', 4, event)">P4 - Low</div><div class="priority-option p5" onclick="setPriority(' + t.id + ', 5, event)">P5 - Minimal</div></div>'; } html += '</span>'; return html; }
+function renderSubtaskItem(t, st) { var isEditingSt = editingSubtaskId && editingSubtaskId.todoId === t.id && editingSubtaskId.subtaskId === st.id; var stStatus = 'not-started'; if (st.completed) stStatus = 'completed'; else if (st.inProgress) stStatus = 'in-progress'; var stClass = 'subtask-item'; if (st.completed) stClass += ' completed'; if (st.inProgress) stClass += ' in-progress'; if (st.zeroEffort) stClass += ' zero-effort'; var html = '<div class="' + stClass + '">'; html += '<div class="status-checkbox ' + stStatus + '" onclick="cycleSubtaskStatus(' + t.id + ', ' + st.id + ', event)"></div>'; if (isEditingSt) { html += '<input type="text" class="todo-text-input" id="editSubtask-' + st.id + '" value="' + escapeAttr(st.text) + '" onblur="finishEditSubtask(' + t.id + ', ' + st.id + ', this.value)" onkeydown="handleSubtaskEditKeydown(' + t.id + ', ' + st.id + ', event)" onclick="event.stopPropagation()">'; } else { html += '<span class="subtask-text" onclick="startEditSubtask(' + t.id + ', ' + st.id + ', event)">' + escapeHtml(st.text) + '</span>'; } html += '<button class="ez-btn' + (st.zeroEffort ? ' active' : '') + '" onclick="toggleSubtaskZeroEffort(' + t.id + ', ' + st.id + ', event)" title="Effort: Zero">EZ</button>'; html += '<button class="delete-btn" onclick="deleteSubtask(' + t.id + ', ' + st.id + ', event)">&times;</button>'; html += '</div>'; return html; }
+function renderSubtaskSection(t) { var hasSubtasks = t.subtasks && t.subtasks.length > 0; if (!hasSubtasks && addingSubtaskToId !== t.id) return ''; var html = '<div class="subtask-container' + (t.expanded ? '' : ' collapsed') + '">'; if (hasSubtasks) { t.subtasks.slice().sort(function(a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function(st) { html += renderSubtaskItem(t, st); }); } if (addingSubtaskToId === t.id) { html += '<div class="subtask-add"><input type="text" id="newSubtaskInput-' + t.id + '" placeholder="Add subtask..." onkeydown="handleSubtaskInputKeydown(' + t.id + ', event)"><button class="btn-small btn-primary" onclick="addSubtask(' + t.id + ', event)">Add</button></div>'; } html += '</div>'; return html; }
+function renderTodoItem(t) { var isEditing = editingTodoId === t.id; var isEZ = t.zeroEffort || hasEZSubtask(t); var hasSubtasks = t.subtasks && t.subtasks.length > 0; var completedSubtasks = hasSubtasks ? t.subtasks.filter(function(st) { return st.completed; }).length : 0; var totalSubtasks = hasSubtasks ? t.subtasks.length : 0; var allSubtasksDone = hasSubtasks && completedSubtasks === totalSubtasks; var canComplete = !hasSubtasks || allSubtasksDone; var statusClass = 'not-started'; if (t.completed) statusClass = 'completed'; else if (t.inProgress) statusClass = 'in-progress'; if (!canComplete && !t.completed) statusClass += ' blocked'; var itemClass = 'todo-item'; if (isEZ) itemClass += ' zero-effort'; if (t.completed) itemClass += ' completed'; if (t.inProgress && !t.completed) itemClass += ' in-progress'; if (selectedTodoId === t.id) itemClass += ' selected'; if (t.id === lastAddedTodoId) itemClass += ' just-added'; var html = '<li class="' + itemClass + '" data-todo-id="' + t.id + '" onclick="selectTodo(' + t.id + ', event)" draggable="' + (!t.completed && sortMode === 'manual') + '" ondragstart="handleDragStart(' + t.id + ', event)" ondragend="handleDragEnd(event)" ondragover="handleDragOver(' + t.id + ', event)" ondrop="handleDrop(' + t.id + ', event)">'; if (sortMode === 'manual') html += '<span class="drag-handle">&#8942;&#8942;</span>'; if (hasSubtasks) { html += '<span class="subtask-toggle" onclick="toggleExpanded(' + t.id + ', event)">' + (t.expanded ? '&#9660;' : '&#9654;') + '</span>'; } else { html += '<span style="width:16px"></span>'; } html += '<div class="status-checkbox ' + statusClass + '" onclick="cycleStatus(' + t.id + ', event)" title="' + (canComplete ? 'Click to cycle status' : 'Complete all subtasks first') + '"></div>'; html += '<div class="todo-text-wrapper">'; if (isEditing) { html += '<input type="text" class="todo-text-input" id="editInput-' + t.id + '" value="' + escapeAttr(t.text) + '" onblur="finishEditText(' + t.id + ', this.value)" onkeydown="handleEditKeydown(' + t.id + ', event)" onclick="event.stopPropagation()">'; } else { html += '<span class="todo-text" onclick="startEditText(' + t.id + ', event)">' + escapeHtml(t.text) + '</span>'; html += '<span class="todo-edit-icon" onclick="startEditText(' + t.id + ', event)">&#9998;</span>'; } if (hasSubtasks) html += '<span class="subtask-progress">' + completedSubtasks + '/' + totalSubtasks + '</span>'; html += '</div>'; html += '<button class="add-subtask-btn" onclick="showAddSubtask(' + t.id + ', event)" title="Add subtask">+</button>'; html += '<button class="today-btn' + (t.today ? ' active' : '') + '" onclick="toggleToday(' + t.id + ', event)" title="Today">TD</button>'; html += '<button class="ez-btn' + (t.zeroEffort ? ' active' : '') + '" onclick="toggleZeroEffort(' + t.id + ', event)" title="Effort: Zero">EZ</button>'; html += renderPriorityBadge(t); html += '<button class="delete-btn" onclick="deleteTodo(' + t.id + ', event)">&times;</button>'; html += '</li>'; return html; }
+function renderTodos() { var sorted = getSortedTodos(); document.getElementById('sortToggle').classList.toggle('active', sortMode === 'priority'); var html = ''; if (sorted.length === 0) { var msg = currentView === 'today' ? 'No tasks flagged for today' : 'No tasks yet'; html = '<div class="empty-state">' + msg + '</div>'; } else { sorted.forEach(function(t) { html += renderTodoItem(t); html += renderSubtaskSection(t); }); } document.getElementById('todoList').innerHTML = html; updateTabCounts(); if (lastAddedTodoId) { var addedId = lastAddedTodoId; lastAddedTodoId = null; setTimeout(function() { var el = document.querySelector('[data-todo-id="' + addedId + '"]'); if (el) el.classList.remove('just-added'); }, 700); } }
+function toggleTaskMenu() { document.getElementById('taskMenu').classList.toggle('active'); }
+function confirmRemoveAllTasks() { document.getElementById('taskMenu').classList.remove('active'); document.getElementById('confirmMessage').textContent = "Remove all tasks? This cannot be undone."; pendingConfirmAction = function() { todos = []; saveTodos(); renderTodos(); }; document.getElementById('confirmModal').classList.add('active'); }
+function confirmArchiveCompleted() { document.getElementById('taskMenu').classList.remove('active'); var completedCount = todos.filter(function(t) { return t.completed && !t.archived; }).length; if (completedCount === 0) { alert('No completed tasks to archive.'); return; } document.getElementById('confirmMessage').textContent = "Archive " + completedCount + " completed task(s)? They will be hidden from view but included in exports."; pendingConfirmAction = function() { var archiveDate = new Date().toISOString(); todos.forEach(function(t) { if (t.completed && !t.archived) { t.archived = true; t.archivedDate = archiveDate; } }); saveTodos(); renderTodos(); }; document.getElementById('confirmModal').classList.add('active'); }
+function handleImportFile(e) { var file = e.target.files[0]; if (!file) return; pendingImportFile = file; e.target.value = ''; document.getElementById('taskMenu').classList.remove('active'); document.getElementById('importModal').classList.add('active'); }
+function closeImportModal() { document.getElementById('importModal').classList.remove('active'); pendingImportFile = null; }
+function doImport(mode) { if (!pendingImportFile) return; var file = pendingImportFile; closeImportModal(); var reader = new FileReader(); reader.onload = function(ev) { if (mode === 'replace') { todos = []; } var lines = ev.target.result.split('\n'); var maxOrder = todos.length > 0 ? Math.max.apply(null, todos.map(function(t) { return t.order || 0; })) : 0; var orderCounter = maxOrder; var currentTask = null; lines.forEach(function(line) { var trimmed = line.trim(); if (!trimmed) return; if (line.indexOf('  ') === 0 && currentTask) { var text = trimmed; var completed = false, inProgress = false, zeroEffort = false; if (text.indexOf('x ') === 0) { completed = true; text = text.slice(2).trim(); } if (text.slice(-8) === ' ez:true') { zeroEffort = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ez:true') { zeroEffort = true; text = text.slice(0, -7).trim(); } if (text.slice(-8) === ' ip:true') { inProgress = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ip:true') { inProgress = true; text = text.slice(0, -7).trim(); } if (text.slice(-8) === ' ez:true') { zeroEffort = true; text = text.slice(0, -8).trim(); } else if (text.slice(-7) === 'ez:true') { zeroEffort = true; text = text.slice(0, -7).trim(); } if (text) { var stOrder = currentTask.subtasks.length + 1; currentTask.subtasks.push({ id: Date.now() + Math.random(), text: text, completed: completed, inProgress: inProgress, zeroEffort: zeroEffort, order: stOrder }); } } else { var parsed = parseTaskLine(trimmed); if (parsed) { orderCounter++; currentTask = { id: Date.now() + Math.random(), text: parsed.text, priority: parsed.priority, zeroEffort: parsed.zeroEffort, completed: parsed.completed, inProgress: parsed.inProgress, archived: parsed.archived || false, archivedDate: parsed.archivedDate || null, today: parsed.today || false, order: orderCounter, subtasks: [], expanded: true }; todos.push(currentTask); } } }); saveTodos(); renderTodos(); }; reader.readAsText(file); }
+function exportTasks() { var allTodos = todos.slice().sort(function(a, b) { if (a.archived !== b.archived) return a.archived ? 1 : -1; if (a.completed !== b.completed) return a.completed ? 1 : -1; return (a.order || 0) - (b.order || 0); }); var lines = allTodos.map(function(t) { var line = ''; if (t.completed) line += 'x '; var pri = String.fromCharCode(64 + t.priority); line += '(' + pri + ') '; line += t.text; if (t.inProgress) line += ' ip:true'; if (t.zeroEffort) line += ' ez:true'; if (t.today) line += ' today:true'; if (t.archived) line += ' archived:' + t.archivedDate; if (t.subtasks && t.subtasks.length > 0) { t.subtasks.forEach(function(st) { var stLine = '\n  '; if (st.completed) stLine += 'x '; stLine += st.text; if (st.inProgress) stLine += ' ip:true'; if (st.zeroEffort) stLine += ' ez:true'; line += stLine; }); } return line; }); var blob = new Blob([lines.join('\n')], { type: 'text/plain' }); var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = 'tasks.txt'; a.click(); URL.revokeObjectURL(url); document.getElementById('taskMenu').classList.remove('active'); }
+function moveTodoManual(id, direction) { var incompleteTodos = todos.filter(function(t) { return !t.completed; }).sort(function(a, b) { return (a.order || 0) - (b.order || 0); }); var idx = incompleteTodos.findIndex(function(t) { return t.id === id; }); if (idx === -1) return; var targetIdx = idx + direction; if (targetIdx < 0 || targetIdx >= incompleteTodos.length) return; var temp = incompleteTodos[idx]; incompleteTodos[idx] = incompleteTodos[targetIdx]; incompleteTodos[targetIdx] = temp; incompleteTodos.forEach(function(t, i) { t.order = i + 1; }); saveTodos(); renderTodos(); }
+document.addEventListener('keydown', function(e) { if (!selectedTodoId || document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return; if (sortMode === 'manual') { if (e.ctrlKey && e.key === 'ArrowUp') { e.preventDefault(); moveTodoManual(selectedTodoId, -1); } else if (e.ctrlKey && e.key === 'ArrowDown') { e.preventDefault(); moveTodoManual(selectedTodoId, 1); } } });
+document.addEventListener('click', function(e) { if (!e.target.closest('.todo-priority') && openPriorityDropdown !== null) { closePriorityDropdown(); renderTodos(); } if (!e.target.closest('.menu-wrapper')) { document.getElementById('taskMenu').classList.remove('active'); } });
+function populateTimeDropdown() { var select = document.getElementById('eventTime'); select.innerHTML = ''; for (var h = 0; h < 24; h++) { for (var m = 0; m < 60; m += 15) { var hour12 = h === 0 ? 12 : (h > 12 ? h - 12 : h); var ampm = h < 12 ? 'AM' : 'PM'; var label = hour12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm; var value = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; var option = document.createElement('option'); option.value = value; option.textContent = label; select.appendChild(option); } } var now = new Date(); var nextHour = (now.getHours() + 1) % 24; select.value = (nextHour < 10 ? '0' : '') + nextHour + ':00'; document.getElementById('eventDate').value = now.toISOString().split('T')[0]; }
+function addEvent() { var name = document.getElementById('eventName').value.trim(); var date = document.getElementById('eventDate').value; var time = document.getElementById('eventTime').value; if (!name || !date || !time) return; var dateTime = new Date(date + 'T' + time); events.push({ id: Date.now(), name: name, time: dateTime.getTime() }); document.getElementById('eventName').value = ''; var now = new Date(); document.getElementById('eventDate').value = now.toISOString().split('T')[0]; var nextHour = (now.getHours() + 1) % 24; document.getElementById('eventTime').value = (nextHour < 10 ? '0' : '') + nextHour + ':00'; saveEvents(); renderEvents(); }
+function deleteEvent(id) { events = events.filter(function(e) { return e.id !== id; }); alertedEvents.delete(id + '-10'); alertedEvents.delete(id + '-5'); alertedEvents.delete(id + '-2'); saveEvents(); renderEvents(); }
+function saveEvents() { localStorage.setItem('pomodoroEvents', JSON.stringify(events)); }
+function formatCountdown(ms) { if (ms <= 0) return 'Now!'; var totalSecs = Math.floor(ms / 1000); var hours = Math.floor(totalSecs / 3600); var mins = Math.floor((totalSecs % 3600) / 60); var secs = totalSecs % 60; if (hours > 0) return hours + 'h ' + mins + 'm'; if (mins > 0) return mins + 'm ' + secs + 's'; return secs + 's'; }
+function renderEvents() { var now = Date.now(); var sorted = events.slice().sort(function(a, b) { return a.time - b.time; }); var list = document.getElementById('eventList'); var html = ''; if (sorted.length === 0) { html = '<div class="empty-state">No upcoming events</div>'; } else { sorted.forEach(function(e) { var diff = e.time - now; var isPast = diff <= 0; var isWarning = !isPast && diff <= 10 * 60 * 1000; var cls = 'event-item'; if (isWarning) cls += ' warning'; if (isPast) cls += ' past'; html += '<li class="' + cls + '"><div class="event-header"><div><div class="event-name">' + escapeHtml(e.name) + '</div><div class="event-time">' + new Date(e.time).toLocaleString() + '</div></div><button class="delete-btn" onclick="deleteEvent(' + e.id + ')">&times;</button></div><div class="event-countdown">' + (isPast ? 'Passed' : formatCountdown(diff)) + '</div></li>'; }); } list.innerHTML = html; }
+function checkEventAlerts() { var now = Date.now(); events.forEach(function(e) { var diff = e.time - now; var minsLeft = diff / 60000; [10, 5, 2].forEach(function(threshold) { var key = e.id + '-' + threshold; if (minsLeft <= threshold && minsLeft > threshold - 0.1 && !alertedEvents.has(key)) { alertedEvents.add(key); playChime(); showAlert(e, diff); } }); }); }
+function showAlert(event, timeLeft) { currentAlert = event; document.getElementById('alertEvent').textContent = event.name; document.getElementById('alertCountdown').textContent = formatCountdown(timeLeft); document.getElementById('alertModal').classList.add('active'); }
+function updateAlert() { if (!currentAlert) return; var diff = currentAlert.time - Date.now(); if (diff <= 0) dismissAlert(); else document.getElementById('alertCountdown').textContent = formatCountdown(diff); }
+function dismissAlert() { currentAlert = null; document.getElementById('alertModal').classList.remove('active'); }
+
+checkStatsDate();
+updateTimerDisplay();
+updateStats();
+populateTimeDropdown();
+renderTodos();
+renderEvents();
+setInterval(function() { renderEvents(); checkEventAlerts(); updateAlert(); }, 1000);
+document.getElementById('settingsModal').addEventListener('click', function(e) { if (e.target === this) closeSettings(); });
+document.getElementById('confirmModal').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
+document.getElementById('importModal').addEventListener('click', function(e) { if (e.target === this) closeImportModal(); });
+document.getElementById('alertModal').addEventListener('click', function(e) { if (e.target === this) dismissAlert(); });
+document.getElementById('queueText').addEventListener('input', saveQueueText);
+</script>
+</body>
+</html>
